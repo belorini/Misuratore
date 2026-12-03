@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Misuratore di decibel di Alice</title>
+  <style>
+    /* Reset e base responsiva */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(155deg, #090d16 0%, #162032 55%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      overflow-x: hidden;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Intestazione */
+    header {
+      text-align: center;
+      padding: 4px 0;
+    }
+
+    .badge-top {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fcd34d;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1.15;
+      background: linear-gradient(90deg, #fde047, #fb923c, #f43f5e);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Card principale */
+    .card {
+      background: rgba(15, 23, 42, 0.94);
+      border: 2px solid #334155;
+      border-radius: 24px;
+      padding: 14px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+      transition: border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .card.state-quiet {
+      border-color: #10b981;
+      box-shadow: 0 14px 30px rgba(16, 185, 129, 0.16);
+    }
+
+    .card.state-talk {
+      border-color: #f59e0b;
+      box-shadow: 0 14px 30px rgba(245, 158, 11, 0.2);
+    }
+
+    .card.state-scream {
+      border-color: #ef4444;
+      box-shadow: 0 0 36px rgba(239, 68, 68, 0.72);
+      animation: alertShake 0.32s infinite ease-in-out;
+    }
+
+    @keyframes alertShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(-3px, 1px) rotate(-0.6deg); }
+      50% { transform: translate(3px, -1px) rotate(0.6deg); }
+      75% { transform: translate(-2px, -1px) rotate(-0.4deg); }
+    }
+
+    /* Barra di stato superiore */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+
+    .status-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .status-emoji {
+      font-size: 26px;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(16, 185, 129, 0.15);
+      flex-shrink: 0;
+    }
+
+    .status-title {
+      font-size: 18px;
+      font-weight: 900;
+      color: #34d399;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .db-box {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 6px 12px;
+      text-align: right;
+      min-width: 84px;
+      flex-shrink: 0;
+    }
+
+    .db-num {
+      font-size: 28px;
+      font-weight: 900;
+      color: #34d399;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .db-unit {
+      font-size: 12px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    /* Barra del livello decibel */
+    .meter-wrap {
+      margin-bottom: 12px;
+    }
+
+    .meter-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      padding: 0 2px;
+    }
+
+    .meter-track {
+      position: relative;
+      width: 100%;
+      height: 20px;
+      background: #020617;
+      border-radius: 999px;
+      padding: 3px;
+      border: 1px solid #334155;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 10%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #10b981 0%, #f59e0b 55%, #ef4444 100%);
+      transition: width 0.08s linear;
+    }
+
+    .marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.45);
+      z-index: 2;
+    }
+
+    /* Palco immagine singola (senza divisioni né avatar SVG) */
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      max-height: 410px;
+      background: #0b1120;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+
+    /* Messaggio semplice se il file non viene trovato nella cartella */
+    .missing-box {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+      width: 100%;
+      height: 100%;
+      background: #111827;
+    }
+
+    .missing-box.visible {
+      display: flex;
+    }
+
+    .missing-text {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #e2e8f0;
+      max-width: 300px;
+    }
+
+    .missing-filename {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: #fde047;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .btn-pick-file {
+      background: #38bdf8;
+      color: #0f172a;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* Banner di allerta quando il livello è alto */
+    .scream-banner {
+      display: none;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(0deg, rgba(185, 28, 28, 0.96) 0%, rgba(220, 38, 38, 0.85) 75%, transparent 100%);
+      color: #ffffff;
+      text-align: center;
+      padding: 16px 12px 12px;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      z-index: 4;
+    }
+
+    .card.state-scream .scream-banner {
+      display: block;
+    }
+
+    /* Avviso microfono */
+    .alert-msg {
+      display: none;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-size: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      text-align: center;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    /* Pulsante microfono */
+    .btn-mic {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 16px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      background: linear-gradient(90deg, #10b981, #14b8a6);
+      color: #022c22;
+      margin-bottom: 10px;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.3);
+      transition: transform 0.1s ease;
+    }
+
+    .btn-mic:active {
+      transform: scale(0.99);
+    }
+
+    .btn-mic.listening {
+      background: linear-gradient(90deg, #ef4444, #dc2626);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(239, 68, 68, 0.38);
+    }
+
+    /* Pulsanti di test manuale rapido */
+    .test-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .btn-test {
+      padding: 11px 6px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .btn-test-quiet {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .btn-test-talk {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .btn-test-scream {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fda4af;
+      border-color: rgba(239, 68, 68, 0.42);
+    }
+
+    /* Controllo sensibilità */
+    .slider-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      height: 6px;
+      cursor: pointer;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 11px;
+      color: #64748b;
+      padding: 4px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge-top">🎙️ Rilevatore Audio in Tempo Reale</div>
+      <h1>Misuratore di decibel di Alice</h1>
+    </header>
+
+    <main id="appCard" class="card state-quiet">
+      <!-- Stato e decibel -->
+      <div class="status-bar">
+        <div class="status-info">
+          <div id="statusEmoji" class="status-emoji">🤫</div>
+          <div style="min-width: 0;">
+            <div id="statusTitle" class="status-title">Silenzio</div>
+            <div id="statusDesc" class="status-desc">Livello minimo: tutto tranquillo.</div>
+          </div>
+        </div>
+        <div class="db-box">
+          <span id="dbNum" class="db-num">22</span>
+          <span class="db-unit">dB</span>
+        </div>
+      </div>
+
+      <!-- Barra di livello -->
+      <div class="meter-wrap">
+        <div class="meter-labels">
+          <span style="color:#34d399">🤫 Silenzio</span>
+          <span style="color:#fbbf24">💬 Sta Parlando</span>
+          <span style="color:#f87171">📢 STA URLANDO!</span>
+        </div>
+        <div class="meter-track">
+          <div class="marker" style="left: 20%;"></div>
+          <div class="marker" style="left: 56%;"></div>
+          <div id="meterFill" class="meter-fill"></div>
+        </div>
+      </div>
+
+      <!-- Immagine del livello corrente -->
+      <div class="stage">
+        <img id="aliceImage" alt="Alice" />
+
+        <div id="missingBox" class="missing-box">
+          <div id="missingText" class="missing-text"></div>
+          <button type="button" class="btn-pick-file" onclick="triggerFilePicker()">
+            📁 Seleziona file dalla cartella
+          </button>
+          <input
+            id="fileInput"
+            type="file"
+            accept="image/*,.jfif"
+            style="display: none;"
+            onchange="handleManualFile(event)"
+          />
+        </div>
+
+        <div class="scream-banner">
+          🚨 LIVELLO ALTO! STA URLANDO! 🚨
+        </div>
+      </div>
+
+      <!-- Messaggio errore microfono -->
+      <div id="alertBox" class="alert-msg"></div>
+
+      <!-- Avvio / arresto microfono -->
+      <button id="btnMic" type="button" class="btn-mic" onclick="toggleMic()">
+        🎤 Avvia Microfono
+      </button>
+
+      <!-- Test manuale rapido dei 3 livelli -->
+      <div class="test-grid">
+        <button type="button" class="btn-test btn-test-quiet" onclick="setTestLevel(22)">🤫 Silenzio</button>
+        <button type="button" class="btn-test btn-test-talk" onclick="setTestLevel(50)">💬 Sta Parlando</button>
+        <button type="button" class="btn-test btn-test-scream" onclick="setTestLevel(85)">📢 STA URLANDO!</button>
+      </div>
+
+      <!-- Sensibilità -->
+      <div class="slider-box">
+        <div class="slider-header">
+          <span>🎚️ Sensibilità Microfono</span>
+          <span id="sensLabel" style="color:#38bdf8">1.5x</span>
+        </div>
+        <input
+          id="sensSlider"
+          type="range"
+          min="0.5"
+          max="4.0"
+          step="0.1"
+          value="1.5"
+          oninput="updateSensitivity(this.value)"
+        />
+      </div>
+    </main>
+
+    <footer>Misuratore di decibel di Alice</footer>
+  </div>
+
+  <script>
+    // Configurazione dei 3 livelli e varianti di nome/estensione nella stessa cartella
+    const LEVEL_CONFIG = {
+      quiet: {
+        baseName: 'Senza',
+        label: 'Silenzio',
+        desc: 'Livello basso/nullo: tutto tranquillo.',
+        emoji: '🤫',
+        titleColor: '#34d399',
+        cardClass: 'state-quiet',
+        defaultDb: 22
+      },
+      talk: {
+        baseName: 'Parlando',
+        label: 'Sta Parlando',
+        desc: 'Livello medio: voce attiva.',
+        emoji: '💬',
+        titleColor: '#fbbf24',
+        cardClass: 'state-talk',
+        defaultDb: 50
+      },
+      scream: {
+        baseName: 'Urlando',
+        label: 'STA URLANDO!',
+        desc: 'Livello alto: soglia superata!',
+        emoji: '📢',
+        titleColor: '#f87171',
+        cardClass: 'state-scream',
+        defaultDb: 85
+      }
+    };
+
+    const EXTENSIONS = ['.jfif', '.jpg', '.jpeg', '.png', '.webp'];
+
+    // Genera l'elenco di candidati rispettando maiuscole/minuscole ed estensioni
+    function getCandidateFilenames(baseName) {
+      const variants = [
+        baseName,
+        baseName.toLowerCase(),
+        baseName.toUpperCase()
+      ];
+      const candidates = [];
+      for (const name of variants) {
+        for (const ext of EXTENSIONS) {
+          const item = name + ext;
+          if (!candidates.includes(item)) {
+            candidates.push(item);
+          }
+        }
+      }
+      return candidates;
+    }
+
+    // Stato del rilevamento automatico delle immagini
+    const imageState = {
+      quiet: { resolvedSrc: null, objectUrl: null, checked: false },
+      talk: { resolvedSrc: null, objectUrl: null, checked: false },
+      scream: { resolvedSrc: null, objectUrl: null, checked: false }
+    };
+
+    // Cerca automaticamente il file esistente nella stessa cartella per un livello
+    function resolveLevelImage(levelKey) {
+      return new Promise((resolve) => {
+        if (imageState[levelKey].resolvedSrc) {
+          resolve(imageState[levelKey].resolvedSrc);
+          return;
+        }
+
+        const candidates = getCandidateFilenames(LEVEL_CONFIG[levelKey].baseName);
+        let idx = 0;
+
+        function tryNext() {
+          if (idx >= candidates.length) {
+            imageState[levelKey].checked = true;
+            resolve(null);
+            return;
+          }
+
+          const candidate = candidates[idx++];
+          const probe = new Image();
+
+          probe.onload = function () {
+            imageState[levelKey].resolvedSrc = candidate;
+            imageState[levelKey].checked = true;
+            resolve(candidate);
+          };
+
+          probe.onerror = function () {
+            tryNext();
+          };
+
+          probe.src = candidate;
+        }
+
+        tryNext();
+      });
+    }
+
+    // Precarica le 3 immagini all'avvio
+    async function preloadAllImages() {
+      await Promise.all([
+        resolveLevelImage('quiet'),
+        resolveLevelImage('talk'),
+        resolveLevelImage('scream')
+      ]);
+      updateImageForLevel(currentState);
+    }
+
+    // Aggiorna il tag <img> o mostra il messaggio semplice se assente
+    async function updateImageForLevel(levelKey) {
+      const imgEl = document.getElementById('aliceImage');
+      const missingBox = document.getElementById('missingBox');
+      const missingText = document.getElementById('missingText');
+
+      const src = await resolveLevelImage(levelKey);
+
+      // Evita sovrapposizione se l'utente è già passato a un altro livello durante il controllo
+      if (currentState !== levelKey) return;
+
+      if (src) {
+        imgEl.src = src;
+        imgEl.style.display = 'block';
+        missingBox.classList.remove('visible');
+      } else {
+        const expectedFile = LEVEL_CONFIG[levelKey].baseName + '.jfif';
+        imgEl.removeAttribute('src');
+        imgEl.style.display = 'none';
+        missingText.innerHTML =
+          'File <span class="missing-filename">' +
+          expectedFile +
+          '</span> non trovato nella cartella.';
+        missingBox.classList.add('visible');
+      }
+    }
+
+    // Selezione manuale del file per il livello corrente se non trovato nella cartella
+    function triggerFilePicker() {
+      const input = document.getElementById('fileInput');
+      input.value = '';
+      input.click();
+    }
+
+    function handleManualFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const levelKey = currentState;
+      if (imageState[levelKey].objectUrl) {
+        URL.revokeObjectURL(imageState[levelKey].objectUrl);
+      }
+
+      const url = URL.createObjectURL(file);
+      imageState[levelKey].objectUrl = url;
+      imageState[levelKey].resolvedSrc = url;
+      imageState[levelKey].checked = true;
+
+      updateImageForLevel(levelKey);
+    }
+
+    // Variabili Web Audio API e UI
+    let audioCtx = null;
+    let analyser = null;
+    let mediaStream = null;
+    let rafId = null;
+    let isListening = false;
+    let sensitivity = 1.5;
+    let smoothedDb = 22;
+    let currentState = 'quiet';
+    let screamHoldTimer = null;
+
+    function updateSensitivity(val) {
+      sensitivity = parseFloat(val);
+      document.getElementById('sensLabel').textContent = sensitivity.toFixed(1) + 'x';
+    }
+
+    function showMicAlert(message) {
+      const box = document.getElementById('alertBox');
+      box.textContent = message;
+      box.style.display = 'block';
+    }
+
+    function hideMicAlert() {
+      const box = document.getElementById('alertBox');
+      box.textContent = '';
+      box.style.display = 'none';
+    }
+
+    async function toggleMic() {
+      if (isListening) {
+        stopMic();
+      } else {
+        await startMic();
+      }
+    }
+
+    async function startMic() {
+      hideMicAlert();
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showMicAlert('Microfono non supportato in questo browser. Usa i pulsanti di test manuale qui sotto.');
+        return;
+      }
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.65;
+
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        source.connect(analyser);
+
+        isListening = true;
+        const btn = document.getElementById('btnMic');
+        btn.classList.add('listening');
+        btn.textContent = '⏹️ Ferma Microfono';
+
+        audioLoop();
+      } catch (err) {
+        showMicAlert('Accesso al microfono negato o non disponibile. Puoi usare i pulsanti di test manuale.');
+      }
+    }
+
+    function stopMic() {
+      isListening = false;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        mediaStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      analyser = null;
+
+      const btn = document.getElementById('btnMic');
+      btn.classList.remove('listening');
+      btn.textContent = '🎤 Avvia Microfono';
+
+      smoothedDb = 22;
+      renderMeter(22);
+    }
+
+    function audioLoop() {
+      if (!isListening || !analyser) return;
+
+      const buffer = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteTimeDomainData(buffer);
+
+      let sumSquares = 0;
+      for (let i = 0; i < buffer.length; i++) {
+        const norm = (buffer[i] - 128) / 128;
+        sumSquares += norm * norm;
+      }
+
+      const rms = Math.sqrt(sumSquares / buffer.length);
+      const amplified = Math.min(1, rms * sensitivity * 3.2);
+      const targetDb = Math.round(20 + Math.pow(amplified, 0.62) * 85);
+
+      smoothedDb = smoothedDb * 0.72 + targetDb * 0.28;
+      renderMeter(Math.round(smoothedDb));
+
+      rafId = requestAnimationFrame(audioLoop);
+    }
+
+    function setTestLevel(dbValue) {
+      if (isListening) {
+        stopMic();
+      }
+      smoothedDb = dbValue;
+      renderMeter(dbValue);
+    }
+
+    function renderMeter(db) {
+      const clampedDb = Math.max(20, Math.min(105, db));
+      document.getElementById('dbNum').textContent = clampedDb;
+
+      const pct = ((clampedDb - 20) / 85) * 100;
+      document.getElementById('meterFill').style.width = Math.max(4, Math.min(100, pct)) + '%';
+
+      let nextState = 'quiet';
+      if (clampedDb > 65) {
+        nextState = 'scream';
+      } else if (clampedDb > 35) {
+        nextState = 'talk';
+      }
+
+      if (nextState === 'scream') {
+        if (screamHoldTimer) {
+          clearTimeout(screamHoldTimer);
+          screamHoldTimer = null;
+        }
+        applyLevelState('scream');
+      } else if (currentState === 'scream') {
+        if (!screamHoldTimer) {
+          screamHoldTimer = setTimeout(() => {
+            screamHoldTimer = null;
+            applyLevelState(nextState);
+          }, 550);
+        }
+      } else {
+        applyLevelState(nextState);
+      }
+    }
+
+    function applyLevelState(levelKey) {
+      const cfg = LEVEL_CONFIG[levelKey];
+      const previousState = currentState;
+      currentState = levelKey;
+
+      const card = document.getElementById('appCard');
+      card.classList.remove('state-quiet', 'state-talk', 'state-scream');
+      card.classList.add(cfg.cardClass);
+
+      document.getElementById('statusEmoji').textContent = cfg.emoji;
+      document.getElementById('statusTitle').textContent = cfg.label;
+      document.getElementById('statusTitle').style.color = cfg.titleColor;
+      document.getElementById('statusDesc').textContent = cfg.desc;
+      document.getElementById('dbNum').style.color = cfg.titleColor;
+
+      if (previousState !== levelKey || !document.getElementById('aliceImage').getAttribute('src')) {
+        updateImageForLevel(levelKey);
+      }
+    }
+
+    // Inizializzazione
+    applyLevelState('quiet');
+    renderMeter(22);
+    preloadAllImages();
+  </script>
+</body>
+</html>
